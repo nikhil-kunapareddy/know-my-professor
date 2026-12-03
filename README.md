@@ -33,11 +33,3 @@ Mistral embeddings · Claude · Gemini
   runs on GCP, Pinecone and Firebase free tiers.
 - **Easy to extend:** a new AI provider or data source is one class plus one
   line to register it.
-
-## Run locally
-
-```bash
-pip install -r requirements.txt
-streamlit run serving/frontend/app.py   # uses the live API, no keys needed
-pytest tests/ -q                        # offline tests
-```
