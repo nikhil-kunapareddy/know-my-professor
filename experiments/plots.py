@@ -121,20 +121,21 @@ def _handle(series: int):
             Patch(fill=False, edgecolor=EDGE, linewidth=1.0))
 
 
-def _value_labels(ax, x, heights, fmt: str, *, size: float = 9.5, pad: float = 0.012) -> None:
+def _value_labels(ax, x, heights, fmt: str, *, size: float = 9.5, pad: float = 0.012,
+                  rotation: float = 0) -> None:
     bottom, top = ax.get_ylim()
     for xi, h in zip(x, heights, strict=True):
         ax.text(xi, h + pad * (top - bottom), format(h, fmt), ha="center", va="bottom",
-                fontsize=size, zorder=4)
+                fontsize=size, rotation=rotation, zorder=4)
 
 
 def _metric(name: str) -> str:
     return f"{name} ↓" if name in LOWER_IS_BETTER else name
 
 
-def _rotate(ax, labels, angle: int = 30) -> None:
+def _rotate(ax, labels, angle: int = 40, size: float = 9) -> None:
     ax.set_xticks(range(len(labels)))
-    ax.set_xticklabels(labels, rotation=angle, ha="right", rotation_mode="anchor")
+    ax.set_xticklabels(labels, rotation=angle, ha="right", rotation_mode="anchor", fontsize=size)
 
 
 def _save(fig, path: Path) -> None:
@@ -168,20 +169,20 @@ def all_scores(report: dict, out: Path) -> None:
     greens = plt.get_cmap("Greens")
     cmap = ListedColormap([greens(0.08 + 0.82 * i / 255) for i in range(256)])
 
-    fig, ax = _axes(12.5, 6.8, grid="")
+    fig, ax = _axes(8.5, 6.2, grid="")
     for row, case in enumerate(cases):
         for col, metric in enumerate(metrics):
             value = values.get((case, metric))
             if value is None:
                 ax.add_patch(Rectangle((col, row), 1, 1, facecolor=MISSING, hatch="//",
                                        edgecolor="#b5b5b5", linewidth=0))
-                ax.text(col + 0.5, row + 0.5, "—", ha="center", va="center", fontsize=9,
+                ax.text(col + 0.5, row + 0.5, "—", ha="center", va="center", fontsize=8,
                         color="#777777")
                 continue
             ax.add_patch(Rectangle((col, row), 1, 1, facecolor=cmap(value),
                                    linewidth=0))
             ax.text(col + 0.5, row + 0.5, f"{value:.2f}", ha="center", va="center",
-                    fontsize=9, color="white" if value >= 0.6 else "black")
+                    fontsize=7.5, color="white" if value >= 0.6 else "black")
     for col in range(1, len(metrics)):
         ax.axvline(col, color="white", linewidth=1.5)
     for row in range(1, len(cases)):
@@ -190,20 +191,17 @@ def all_scores(report: dict, out: Path) -> None:
     ax.set_xlim(0, len(metrics))
     ax.set_ylim(len(cases), 0)
     ax.set_xticks([i + 0.5 for i in range(len(metrics))])
-    ax.set_xticklabels([_metric(m) for m in metrics], rotation=35, ha="right",
-                       rotation_mode="anchor")
+    ax.set_xticklabels([_metric(m) for m in metrics], rotation=40, ha="right",
+                       rotation_mode="anchor", fontsize=9)
     ax.set_yticks([i + 0.5 for i in range(len(cases))])
-    ax.set_yticklabels(cases)
+    ax.set_yticklabels(cases, fontsize=9)
     ax.tick_params(length=0)
 
     bar = fig.colorbar(ScalarMappable(norm=Normalize(0, 1), cmap=cmap), ax=ax,
                        fraction=0.025, pad=0.02)
     bar.set_label("Score")
-    ax.legend(handles=[Patch(facecolor=MISSING, hatch="//", edgecolor="#b5b5b5",
-                             label="Not measured (no reference answer)")],
-              loc="lower right", bbox_to_anchor=(1.0, 1.0), frameon=False, borderaxespad=0.3)
     ax.set_title("Every Score in the Run")
-    ax.set_xlabel("Metric (↓ = lower is better)")
+    ax.set_xlabel("Metric (↓ = lower is better; hatched — = not measured)")
     ax.set_ylabel("Question")
     _save(fig, out)
 
@@ -213,14 +211,14 @@ def metric_means(report: dict, out: Path) -> None:
     rows = [(stage, name, s) for stage in STAGES for name, s in report["metrics"].items()
             if s["stage"] == stage and s["mean"] is not None]
 
-    fig, ax = _axes(11, 5.4)
+    fig, ax = _axes(8.5, 5.4)
     ax.set_ylim(0, 1.15)
     stages = list(STAGES)
     for index, stage in enumerate(stages):
         x = [i for i, row in enumerate(rows) if row[0] == stage]
         means = [rows[i][2]["mean"] for i in x]
         _bars(ax, x, means, 0.62, index)
-        _value_labels(ax, x, means, ".2f")
+        _value_labels(ax, x, means, ".2f", size=9)
     _rotate(ax, [f"{_metric(name)} (n={s['scored']})" for _, name, s in rows])
     ax.set_yticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])
     ax.legend([_handle(i) for i in range(len(stages))], [STAGES[s] for s in stages],
@@ -238,14 +236,14 @@ def paired(report: dict, left: str, right: str, out: Path, title: str) -> None:
              if values.get((c, left)) is not None and values.get((c, right)) is not None]
     cases.sort(key=lambda c: values[(c, left)])
 
-    fig, ax = _axes(12, 5.4)
+    fig, ax = _axes(8.5, 5.2)
     ax.set_ylim(0, 1.2)
     width = 0.38
     for index, metric in enumerate((left, right)):
         x = [i + (index - 0.5) * width for i in range(len(cases))]
         heights = [values[(c, metric)] for c in cases]
         _bars(ax, x, heights, width, index)
-        _value_labels(ax, x, heights, ".2f", size=8.5, pad=0.008)
+        _value_labels(ax, x, heights, ".2f", size=7, pad=0.008)
     _rotate(ax, cases)
     ax.set_yticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])
     ax.legend([_handle(0), _handle(1)], [_metric(left), _metric(right)], loc="upper left",
@@ -276,15 +274,15 @@ def load_runs(root: Path) -> list[dict]:
 
 def model_quality(runs: list[dict], out: Path) -> None:
     metrics = list(runs[0]["report"]["metrics"])
-    fig, ax = _axes(14, 5.6)
-    ax.set_ylim(0, 1.2)
+    fig, ax = _axes(8.5, 5.4)
+    ax.set_ylim(0, 1.3)
     width = 0.8 / len(runs)
     for index, run in enumerate(runs):
         x = [i + (index - (len(runs) - 1) / 2) * width for i in range(len(metrics))]
         means = [run["report"]["metrics"][m]["mean"] for m in metrics]
         _bars(ax, x, means, width, index)
-        _value_labels(ax, x, means, ".2f", size=7.5, pad=0.008)
-    _rotate(ax, [_metric(m) for m in metrics], angle=20)
+        _value_labels(ax, x, means, ".2f", size=7.5, pad=0.008, rotation=90)
+    _rotate(ax, [_metric(m) for m in metrics], angle=30)
     ax.set_yticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])
     ax.legend([_handle(i) for i in range(len(runs))], [r["name"] for r in runs],
               loc="upper left", ncol=len(runs))
@@ -392,13 +390,13 @@ def judge_calls(data: dict, out: Path) -> None:
     counts = [[m["judge_calls_3_chunks"] for m in data["metrics"]],
               [m["judge_calls_8_chunks"] for m in data["metrics"]]]
 
-    fig, ax = _axes(12, 5.4)
+    fig, ax = _axes(8.5, 5.2)
     ax.set_ylim(0, max(counts[1]) * 1.22)
     width = 0.38
     for index, heights in enumerate(counts):
         x = [i + (index - 0.5) * width for i in range(len(metrics))]
         _bars(ax, x, heights, width, index)
-        _value_labels(ax, x, heights, "d")
+        _value_labels(ax, x, heights, "d", size=8.5)
     _rotate(ax, metrics)
     ax.legend([_handle(0), _handle(1)],
               [f"top_k = 3 ({sum(counts[0])} calls)", f"top_k = 8 ({sum(counts[1])} calls)"],
@@ -480,20 +478,20 @@ def accept_rate(arms: list[dict], out: Path, gate: float = 0.95) -> None:
 
 
 def rank_by_stratum(arms: list[dict], out: Path) -> None:
-    fig, ax = _axes(12, 5.4)
-    ax.set_ylim(1, 2.15)
+    fig, ax = _axes(8.5, 5.4)
+    ax.set_ylim(1, 2.3)
     width = 0.8 / len(arms)
     for index, arm in enumerate(arms):
         x = [i + (index - (len(arms) - 1) / 2) * width for i in range(len(STRATA))]
         means = [arm["mean_rank_by_stratum"][s][0] for s in STRATA]
         _bars(ax, x, [m - 1 for m in means], width, arm["series"], bottom=1)
-        _value_labels(ax, x, means, ".2f", size=8.5, pad=0.01)
+        _value_labels(ax, x, means, ".2f", size=8, pad=0.01)
     counts = arms[0]["mean_rank_by_stratum"]
     ax.set_xticks(range(len(STRATA)))
     ax.set_xticklabels([f"{s} (n={counts[s][1]})" for s in STRATA])
     ax.set_yticks([1.0, 1.2, 1.4, 1.6, 1.8, 2.0])
     ax.legend([_handle(a["series"]) for a in arms], [a["name"] for a in arms], loc="upper left",
-              ncol=len(arms))
+              ncol=2)
     ax.set_title("Mean Rank by Question Type")
     ax.set_xlabel("Question type (n = rankings)")
     ax.set_ylabel("Mean rank (1 = best; lower is better)")
@@ -645,14 +643,14 @@ def mrr_by_k(rerank: dict, out: Path) -> None:
 def mrr_by_stratum(rerank: dict, out: Path) -> None:
     """No-answer strata are left out: they have no relevant chunk, so MRR is 0 by definition."""
     rows = [row for row in rerank["strata"] if not row[0].endswith("noans")]
-    fig, ax = _axes(10, 5.4)
+    fig, ax = _axes(8.5, 5.4)
     ax.set_ylim(0, 1.15)
     width = 0.38
     for index in range(2):
         x = [i + (index - 0.5) * width for i in range(len(rows))]
         values = [row[2 + index] for row in rows]
         _bars(ax, x, values, width, index)
-        _value_labels(ax, x, values, ".3f", size=9, pad=0.008)
+        _value_labels(ax, x, values, ".3f", size=8.5, pad=0.008)
     ax.set_xticks(range(len(rows)))
     ax.set_xticklabels([f"{name}{' (control)' if name == 'blended' else ''}\nn={n}"
                         for name, n, _, _ in rows])
