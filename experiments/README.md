@@ -26,7 +26,7 @@ where it had one, its question set.
 
   | Runs | Source | Code |
   | --- | --- | --- |
-  | 2026-09-17-* | commit `11d20bc` (in `main`'s history) | `evaluation/run_ragas.py`, `evaluation/ragas_eval/`, `evaluation/plots.py` |
+  | 2026-09-17-* | commit `11d20bc` (in `main`'s history) | `evaluation/run_ragas.py`, `evaluation/ragas_eval/` |
   | 2026-09-21-selectllm | branch `exp-select-llm` | `evaluation/selectllm/` |
   | 2026-09-21-topk | branch `exp-topk` | `evaluation/topk/` |
   | 2026-09-22-rerank | branch `exp-reranker` | `evaluation/rerank/` |
@@ -36,11 +36,26 @@ where it had one, its question set.
   ```
 
   The three `exp-*` branches were never merged, so deleting one deletes its code.
-- **Files moved, contents did not.** Each run's results came from
+- **Files moved, data did not change.** Each run's results came from
   `evaluation/results/<run>/` on its source, and the harness write-up
   (`README.md`, `PLAN.md`) and question set from `evaluation/<harness>/`. Paths
-  inside the write-ups are the original ones. The only edit: absolute local
-  paths in five `report.json` files were made repo-relative.
+  inside the write-ups are the original ones. Two edits: absolute local paths
+  in five `report.json` files were made repo-relative, and the figures were
+  redrawn (next section).
+
+## Figures
+
+Every run has a `plots/` folder, drawn by [`plots.py`](plots.py) from the
+recorded results beside it, in one paper style: pastel bars with black
+outlines, value labels, a dashed red line for a threshold, and a hatch or
+marker shape per series, so colour is never the only cue. Redraw them all with
+`python experiments/plots.py` (needs matplotlib).
+
+- **2026-09-17 runs:** redrawn from the same data. The original figures are in
+  commit `26b7e74^`, under `evaluation/results/<run>/plots/`.
+- **selectllm, topk, rerank:** these runs recorded no figures; theirs were
+  drawn for the first time on 2026-12-02. Every value matches the run's own
+  write-up, including the bootstrap intervals in selectllm.
 
 ## What has not been measured
 
