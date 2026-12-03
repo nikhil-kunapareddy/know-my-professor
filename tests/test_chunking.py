@@ -33,8 +33,8 @@ def H(text, level=1):
     return Block(BlockKind.HEADING, text=text, level=level)
 
 
-def P(text, page=None):
-    return Block(BlockKind.PARAGRAPH, text=text, page=page)
+def P(text):
+    return Block(BlockKind.PARAGRAPH, text=text)
 
 
 def L(*items):
@@ -128,21 +128,18 @@ def test_an_oversized_list_splits_into_parts_with_continued_labels():
     assert bodies == "\n".join(f"- {i}" for i in items)
 
 
-def test_document_sections_carry_heading_path_and_pages():
+def test_document_sections_carry_their_heading_path():
     doc = Document(
-        "x.pdf",
-        "application/pdf",
-        [H("Runbook"), P("Intro.", page=1), H("Failover", 2), P("Drain first.", page=2), P("Then promote.", page=3)],
+        "https://catalog.example/runbook/",
+        "text/html",
+        [H("Runbook"), P("Intro."), H("Failover", 2), P("Drain first."), P("Then promote.")],
     )
     first, second = section_chunks("doc#body", "Runbook", "Document", doc, {})
 
     assert first.text == "Runbook\nDocument > Runbook:\nIntro."
     assert first.metadata["heading_path"] == "Runbook"
-    assert (first.metadata["page_start"], first.metadata["page_end"]) == (1, 1)
     assert second.text == "Runbook\nDocument > Runbook > Failover:\nDrain first.\n\nThen promote."
-    assert (second.metadata["page_start"], second.metadata["page_end"]) == (2, 3)
-    # Pinecone metadata lists may only hold strings: pages are two numbers
-    assert "pages" not in second.metadata
+    assert second.metadata["heading_path"] == "Runbook > Failover"
 
 
 # --- chunk_blocks: structure ------------------------------------------------------
@@ -228,7 +225,6 @@ def test_render_block_layouts():
     assert render_block(L("a", "b")) == "- a\n- b"
     assert render_block(T(("A", "B|C"), ("1", "2"))) == "| A | B\\|C |\n| --- | --- |\n| 1 | 2 |"
     assert render_block(T(("1", "2"), header_rows=0)) == "| 1 | 2 |"
-    assert render_block(Block(BlockKind.FIGURE, text="A bar chart.")) == "Figure: A bar chart."
 
 
 # --- registry guard ------------------------------------------------------------------

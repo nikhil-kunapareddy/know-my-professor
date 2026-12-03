@@ -4,9 +4,9 @@ Offline unit tests for `core/`, `preprocessing/`, `shared/`, `serving/`, and
 `evaluation/`.
 
 ```bash
-.venv/bin/python -m pytest tests/ -q       # all
-.venv/bin/python -m pytest tests/test_api.py -q
-.venv/bin/ruff check .                     # lint + import-layering rules
+python -m pytest tests/ -q       # all
+python -m pytest tests/test_api.py -q
+ruff check .                     # lint + import-layering rules
 ```
 
 No network, GCS, Gemini, Pinecone, or model access — everything runs offline.
@@ -26,7 +26,7 @@ Tests never call a live API — providers are injected as fakes.
 `deepeval` is deliberately NOT stubbed. It is an opt-in extra (`pip install -e
 ".[eval]"`) that CI does not install, and a stub of a judging library would
 assert nothing; the tests that need it call `pytest.importorskip("deepeval")`
-and skip instead. 52 of the 68 tests in `test_deepeval_eval.py` run without it.
+and skip instead. 48 of the 64 tests in `test_deepeval_eval.py` run without it.
 
 ## Coverage
 
@@ -48,8 +48,10 @@ and skip instead. 52 of the 68 tests in `test_deepeval_eval.py` run without it.
 - `test_courses.py` — the course corpus (catalog + term schedule): catalog parsing (title/credits/requisites,
   non-breaking spaces, unreadable blocks), entity ids that cannot collide with
   professor slugs, and the **namespace** rules — that both course sources share
-  one namespace, that people stay in the default one, that the registry rejects a
-  dependent source alone in a namespace, that `_collect_chunks` groups by
+  one namespace, that people sources share `people`, that every source names a
+  namespace and the API searches all of them, that research enriches people
+  across namespaces, that the registry rejects a dependent source alone in a
+  namespace, that `_collect_chunks` groups by
   namespace, and that `RAGPipeline` passes it through. Namespace bugs never
   raise; they silently return nothing or write to the wrong partition.
 - `test_ingest.py` — per-source chunk rendering, registry invariants (duplicate
@@ -62,25 +64,15 @@ and skip instead. 52 of the 68 tests in `test_deepeval_eval.py` run without it.
   `content_hash`, which decides whether ingest re-embeds, so any rendering change
   silently invalidates the index. If this fails, either the change was
   unintended, or it was intended and the index owes you a full re-ingest.
-- `test_documents.py` — tiered document parsing: the IR's JSON round trip and
-  validation; media-type sniffing (magic bytes beat a wrong label) and the
-  per-page routing rule; the HTML tier (headings, `<th>` headers, nested lists,
-  alt text, boilerplate stripped, a dropped `<h1>` restored); the PDF tier on
-  PDFs built in-test with fpdf2 — font-size and bold headings, two-column
-  reading order, running headers/page numbers/rotated text dropped, a vector
-  chart found and its labels kept out of the prose, a ruled table kept as a
-  table, subscripts kept on their line, hyphenation mended from the document's
-  own vocabulary; Tesseract row grouping and the missing-binary guard; the
-  Gemini captioner against a fake client; and `DocumentParser` end to end with
-  fake OCR and captioner — each page on its tier, weak OCR held for review,
-  missing or failing tiers recorded instead of dropped. Also pins, in a
-  subprocess with the parsing libraries blocked, that ingest can rebuild and
-  chunk a stored document without any of them.
+- `test_documents.py` — the document model: JSON round trip, validation,
+  reading records stored with older fields, and (in a subprocess with the HTML
+  parsers blocked) that ingest can rebuild and chunk a stored document without
+  them.
 - `test_chunking.py` — the structure-aware chunker and `section_chunks`.
   **The migration guarantee:** every golden chunk, rebuilt through
   `section_chunks`, has the same id, text and metadata — so moving a source onto
   it re-embeds nothing that fits. Then part ids (`#section@2`), continued
-  labels, heading paths, page ranges, tables split between rows with the header
+  labels, heading paths, tables split between rows with the header
   repeated, lists between items, paragraphs between sentences, and that no piece
   exceeds its budget.
 - `test_prune.py` — ingest `--prune`, the only code that deletes vectors: the
@@ -113,7 +105,7 @@ and skip instead. 52 of the 68 tests in `test_deepeval_eval.py` run without it.
   that reranking is mirrored into `retrieve()` — `run_eval` without
   `--generate` never builds a pipeline, so a stage missing here would report
   the unranked baseline as the reranked result.
-- `test_api.py` — routing (`/v1/chat` + legacy `/chat`), health/readiness,
+- `test_api.py` — routing (`/v1/chat`), health/readiness,
   citation filtering, error-status mapping, that upstream error text never
   reaches the client, and the lifespan's optional reranker wiring.
 - `test_frontend.py` — `ChatClient` transport (timeout, retry policy, error
@@ -137,7 +129,7 @@ and skip instead. 52 of the 68 tests in `test_deepeval_eval.py` run without it.
   refusal; every registered section type has a case), no-answer scoring
   including refusals that add a caveat, and reproducible `--sample` selection.
 - `test_deepeval_eval.py` — the judged framework's pure half (sample building,
-  the on-disk dump format including dumps written before the DeepEval port, the
+  the on-disk dump format, the
   stage/metric table, the scoring loop's skip-vs-error rules, report aggregation
   and gates) always; plus, only when the `eval` extra is installed, the drift
   guards — that every metric still takes the inputs the table claims, that
@@ -152,7 +144,7 @@ and skip instead. 52 of the 68 tests in `test_deepeval_eval.py` run without it.
 Only when a rendering change is intentional — and it means a full re-ingest:
 
 ```bash
-.venv/bin/python - <<'PY'
+python - <<'PY'
 import json, pathlib
 from preprocessing.sources.registry import SOURCES, chunks_for
 fx = json.loads(pathlib.Path("tests/fixtures/source_records.json").read_text())
@@ -168,4 +160,5 @@ for source in SOURCES:
     golden[source.name] = entries
 pathlib.Path("tests/fixtures/chunk_golden.json").write_text(
     json.dumps(golden, indent=2, ensure_ascii=False, sort_keys=True) + "\n")
+PY
 ```

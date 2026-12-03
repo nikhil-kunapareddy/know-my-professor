@@ -20,12 +20,9 @@ Two details matter for the numbers to mean anything:
 ``expected_output``, ``retrieval_context``), so building an ``LLMTestCase`` is a
 construction and not a translation that can drift from what the metrics read.
 
-**On-disk field names are not.** The JSONL keys are the ones written before this
-package moved from Ragas to DeepEval, and ``from_dict`` accepts either spelling.
-Dumps are the whole point of ``--from-dump``: a recorded run is re-judgeable for
-the price of the judge alone, and breaking last month's dump to tidy four key
-names would throw away exactly the artefact the flag exists to serve. The
-mapping lives in ``_DISK_ALIASES`` and nowhere else.
+**On-disk field names are not.** The JSONL dump uses ``user_input``,
+``retrieved_contexts``, ``response`` and ``reference``; ``from_dict`` accepts
+either spelling. The mapping lives in ``_DISK_ALIASES`` and nowhere else.
 """
 
 from __future__ import annotations
@@ -46,8 +43,7 @@ from evaluation.harness import EvalCase
 #: scored" is a set operation rather than a lookup table.
 JUDGED_FIELDS = ("input", "retrieval_context", "actual_output", "expected_output")
 
-#: on-disk key -> in-memory field. Read-only compatibility with dumps written
-#: before the DeepEval port; ``to_dict`` still writes the on-disk spelling.
+#: on-disk key -> in-memory field. ``to_dict`` writes the on-disk spelling.
 _DISK_ALIASES = {
     "user_input": "input",
     "retrieved_contexts": "retrieval_context",

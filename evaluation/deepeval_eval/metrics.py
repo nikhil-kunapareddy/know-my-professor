@@ -23,14 +23,6 @@ golden reference. They are not trusted blindly: ``required_fields`` reads the
 metric's real ``_required_params`` at score time, and a test asserts the two
 agree, so a DeepEval upgrade that changes a metric's inputs fails loudly
 instead of silently scoring the wrong thing.
-
-Four metrics from the Ragas era have no DeepEval equivalent and were dropped
-rather than reinvented: ``context_entity_recall``, ``response_groundedness``
-(faithfulness already covers it), ``context_utilization`` (measured on
-2026-09-17 as reading 0.00 on any list-style answer, which is this product's
-main question shape), and ``noise_sensitivity``. Numbers here are therefore not
-comparable to runs stored before the port — a different judge on a different
-rubric never would have been anyway.
 """
 
 from __future__ import annotations
@@ -153,11 +145,8 @@ _SPECS: tuple[MetricSpec, ...] = (
     ),
 )
 
-#: Metrics where a high score is bad. Empty since the port: Ragas'
-#: ``noise_sensitivity`` was the only one and DeepEval has no equivalent. Kept
-#: because the reporting path that reads it is written and tested, and a G-Eval
-#: metric phrased as a rate (a hallucination rate, say) would belong here on the
-#: day it is added.
+#: Metrics where a high score is bad. None today; a G-Eval metric phrased as a
+#: rate (a hallucination rate, say) would belong here, and the report flags it.
 LOWER_IS_BETTER: frozenset[str] = frozenset()
 
 SPECS: dict[str, MetricSpec] = {spec.key: spec for spec in _SPECS}

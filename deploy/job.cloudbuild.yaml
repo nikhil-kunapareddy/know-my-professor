@@ -3,7 +3,7 @@
 #
 # CI: one trigger per job, `deploy-<job>`, fires on push to main when
 # preprocessing/**, shared/**, deploy/Dockerfile, this file, entrypoint.py or
-# pyproject.toml change, passing _COMPONENT/_JOB (added 2026-09-29):
+# pyproject.toml change, passing _COMPONENT/_JOB:
 #   profiles/scrape-profiles        weblinks/crawl-weblinks
 #   courses/scrape-courses          schedule/scrape-term-schedule
 #   publications/fetch-publications grants/fetch-grants

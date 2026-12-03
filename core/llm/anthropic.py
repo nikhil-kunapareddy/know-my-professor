@@ -18,12 +18,10 @@ from .base import Generator
 #: ``python -m evaluation.run_eval`` rather than guessing.
 DEFAULT_EFFORT = "low"
 
-#: ``effort`` exists only on the Claude 5 family. Sending it to anything else is
-#: a hard 400 — "This model does not support the effort parameter" — so
-#: CHAT_MODEL=claude-haiku-4-5-20251001 used to fail on every request, despite
-#: CHAT_MODEL being documented as the way to switch models without a rebuild.
-#: Matching on the family rather than listing ids keeps new 5-series models
-#: working without an edit here.
+#: ``effort`` exists only on the Claude 5 family; sending it to any other model
+#: is a hard 400 ("This model does not support the effort parameter"). Matching
+#: on the family rather than listing ids keeps new 5-series models working
+#: without an edit here.
 _EFFORT_MODEL_PREFIXES = ("claude-opus-5", "claude-sonnet-5", "claude-fable-5", "claude-haiku-5")
 
 
@@ -41,7 +39,7 @@ DEFAULT_MAX_TOKENS = 16000
 class AnthropicGenerator(Generator):
     """Wraps ``anthropic.Anthropic``.
 
-    Two deliberate differences from ``LlamaGenerator``:
+    Three things to know:
 
     - **No ``temperature``.** Sampling parameters are removed on the Claude 5
       family and return a 400. Determinism is not available as a knob here;

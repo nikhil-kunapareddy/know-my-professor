@@ -95,12 +95,10 @@ class LiveSystem:
             ),
             top_k=top_k,
             min_score=min_score,
-            # Without this the pipeline falls back to RAGPipeline's (None,)
-            # default -- the unnamed partition, empty since the people vectors
-            # moved into `people`. Serving passes settings.namespaces, so this
-            # was eval-only, and latent because run_eval always overrides it
-            # with answer(namespace=case.namespace). The first caller to use the
-            # blended path would have got 0 chunks and no error.
+            # Search the same namespaces serving does. Without this the
+            # pipeline falls back to RAGPipeline's (None,) default -- the
+            # unnamed partition, which is empty -- and returns 0 chunks with
+            # no error.
             namespaces=self.settings.namespaces,
             reranker=self.reranker,
             rerank_min_score=self.settings.rerank_min_score,

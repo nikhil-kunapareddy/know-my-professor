@@ -56,7 +56,7 @@ EXTRACTION_SCHEMA = {
 }
 
 # Structural guard: what Gemini is asked to return must be exactly what the
-# source knows how to chunk. Previously a comment; now it fails at import.
+# source knows how to chunk. A mismatch fails at import.
 _schema_keys = set(EXTRACTION_SCHEMA["properties"])
 _section_keys = {spec.key for spec in WEBLINKS_SECTIONS}
 if _schema_keys != _section_keys:

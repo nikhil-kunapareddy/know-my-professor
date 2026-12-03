@@ -1,8 +1,8 @@
 """CourseLeaf program pages -> records whose tabs are IR ``Document``s.
 
-This is a site-specific tier 0 in front of the generic HTML tier
-(``preprocessing/documents/tiers/html.py``), and it exists because requirement
-tables carry their meaning in row CLASSES that a generic reader discards:
+A site-specific parser rather than a generic HTML-to-text reader, because
+requirement tables carry their meaning in row CLASSES that a generic reader
+discards:
 
 - ``tr.areaheader`` is a sub-heading ("Computer Science Required Courses"). It
   becomes a heading one level below the ``<h2>`` it sits under, so every area
@@ -32,9 +32,9 @@ from urllib.parse import urlparse
 from bs4 import BeautifulSoup, NavigableString, Tag
 
 from ...documents.ir import Block, BlockKind, Document
-from ...documents.probe import HTML
 from .config import OVERVIEW_TAB, REQUIREMENTS_TAB_SUFFIX
 
+HTML = "text/html"
 TABLE_HEADER = ("Code", "Title", "Hours")
 _SKIP_TAGS = {"script", "style", "noscript", "a", "hr", "br", "img", "button", "form"}
 _HEADINGS = {"h1", "h2", "h3", "h4", "h5", "h6"}

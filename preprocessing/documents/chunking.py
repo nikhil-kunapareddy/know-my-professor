@@ -41,8 +41,6 @@ class Piece:
     body: str
     #: True for every piece of a section after its first.
     continued: bool = False
-    #: Pages the piece's blocks came from, for paginated input.
-    pages: tuple[int, ...] = ()
 
 
 # --- rendering: the one place a block's text layout is decided -----------------
@@ -80,8 +78,6 @@ def render_block(block: Block) -> str:
         return "\n".join(f"- {item}" for item in block.items)
     if block.kind is BlockKind.TABLE:
         return "\n".join(part for part in (table_head(block), *table_body_rows(block)) if part)
-    if block.kind is BlockKind.FIGURE:
-        return f"Figure: {block.text}"
     return block.text
 
 
@@ -121,31 +117,29 @@ class _Atom:
     sep: str = ""
     #: For a table row: the header to repeat above the rows in each piece.
     head: str | None = None
-    page: int | None = None
 
 
 def _atoms(index: int, block: Block, max_chars: int) -> list[_Atom]:
     """Split an oversized block at its own boundaries."""
-    page = block.page
     if block.kind is BlockKind.LIST:
         atoms = []
         for item in block.items:
             for j, part in enumerate(_sentences(item, max_chars - 2)):
-                atoms.append(_Atom(index, ("- " if j == 0 else "  ") + part, "\n", page=page))
+                atoms.append(_Atom(index, ("- " if j == 0 else "  ") + part, "\n"))
         return atoms
     if block.kind is BlockKind.TABLE:
         head = table_head(block)
         rows = table_body_rows(block)
         if not rows:  # a header-only table: nothing to repeat it above
-            return [_Atom(index, line, "\n", page=page) for line in head.split("\n")]
+            return [_Atom(index, line, "\n") for line in head.split("\n")]
         budget = max(max_chars - len(head) - 1, 1)
         atoms = []
         for row in rows:
             for part in [row] if len(row) <= budget else _wrap(row, budget):
-                atoms.append(_Atom(index, part, "\n", head=head, page=page))
+                atoms.append(_Atom(index, part, "\n", head=head))
         return atoms
     text = render_block(block)
-    return [_Atom(index, part, " ", page=page) for part in _sentences(text, max_chars)]
+    return [_Atom(index, part, " ") for part in _sentences(text, max_chars)]
 
 
 # --- packing ---------------------------------------------------------------------
@@ -180,7 +174,7 @@ def _added_length(current: list[_Atom], atom: _Atom) -> int:
 
 def _pack(blocks: list[Block], max_chars: int | None) -> list[list[_Atom]]:
     """Greedy packing of one section's blocks into pieces of at most ``max_chars``."""
-    whole = [_Atom(i, render_block(b), page=b.page) for i, b in enumerate(blocks)]
+    whole = [_Atom(i, render_block(b)) for i, b in enumerate(blocks)]
     if max_chars is None:
         return [whole] if whole else []
 
@@ -225,8 +219,7 @@ def chunk_blocks(blocks: Iterable[Block], max_chars: int | None = None) -> list[
             return
         names = tuple(text for _, text in path)
         for n, atoms in enumerate(_pack(section, max_chars)):
-            pages = tuple(sorted({a.page for a in atoms if a.page is not None}))
-            pieces.append(Piece(names, _render(atoms), continued=n > 0, pages=pages))
+            pieces.append(Piece(names, _render(atoms), continued=n > 0))
         section.clear()
 
     for block in blocks:

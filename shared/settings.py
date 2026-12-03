@@ -1,13 +1,11 @@
 """Env-var wiring, read and validated in one place per component.
 
-Environment reading used to be scattered across ``app.py`` lifespan, the ingest
-runner's ``main``, and each provider's constructor, so a missing or mistyped var
-surfaced at different times in different components — sometimes mid-run, after
-work had already been paid for.
+Each component reads its environment here, at startup, so a missing or
+mistyped var fails before any paid work starts rather than mid-run.
 
 Plain dataclasses rather than pydantic-settings on purpose: ``shared`` is
-imported by all five deployables, and the three batch Jobs deliberately do not
-install pydantic.
+imported by every deployable, and the batch Jobs deliberately do not install
+pydantic.
 """
 
 from __future__ import annotations

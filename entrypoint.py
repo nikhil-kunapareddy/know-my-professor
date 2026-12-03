@@ -1,6 +1,6 @@
 """Single-container dispatcher.
 
-One image, built five times with a different ``COMPONENT`` build-arg (see
+One image, built once per deployable with a different ``COMPONENT`` build-arg (see
 deploy/Dockerfile). Each Cloud Run unit sets COMPONENT and this routes to the
 right launch command — module runner for the batch Jobs, server for the
 Services. Heterogeneous launch shapes (python -m / uvicorn / streamlit) are why
