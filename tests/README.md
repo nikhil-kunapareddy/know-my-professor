@@ -10,7 +10,7 @@ ruff check .                     # lint + import-layering rules
 ```
 
 No network, GCS, Gemini, Pinecone, or model access — everything runs offline.
-These run on every PR into `dev`/`main` and again in Cloud Build before either
+These run on every PR into `main` and again in Cloud Build before either
 Service image is built.
 
 ## How it works (see `conftest.py`)

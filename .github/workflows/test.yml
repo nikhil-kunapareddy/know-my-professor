@@ -1,14 +1,31 @@
 name: tests
 
-# Gate on every PR into dev and main, and on direct pushes to either. Deploying
-# from main is automatic, so an unguarded merge ships whatever is on the branch.
+# Gate on every PR into main, and on pushes to it. Merging to main deploys to
+# production (Cloud Build triggers on ^main$), so an unguarded merge ships
+# whatever is on the branch.
+#
+# Branch flow: branch off main as feat/<name>, fix/<name> or test/<name>, and
+# open the PR straight into main. There is no dev branch.
 on:
   pull_request:
-    branches: [main, dev]
+    branches: [main]
   push:
-    branches: [main, dev]
+    branches: [main]
 
 jobs:
+  branch-name:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the branch is feat/, fix/ or test/
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [[ ! "$HEAD_REF" =~ ^(feat|fix|test)/[a-z0-9._-]+$ ]]; then
+            echo "::error::Branch '$HEAD_REF' must be feat/<name>, fix/<name> or test/<name> (lowercase)."
+            exit 1
+          fi
+
   test:
     runs-on: ubuntu-latest
     steps:
