@@ -30,6 +30,7 @@ env/
 # --- Coding ---
 /CLAUDE.md
 /system_architecture.md
+/TODO.md
 
 # --- Evaluation artifacts ---
 # The judge cache is a cost optimisation, and runs/ is for throwaway dumps.
