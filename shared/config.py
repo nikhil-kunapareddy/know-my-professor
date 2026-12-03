@@ -33,9 +33,7 @@ EMBED_MAX_RETRIES = 6
 
 # --- Pinecone --------------------------------------------------------------
 
-# 1024-dim index for Mistral vectors. The old 3072-dim "know-my-professor"
-# index (Gemini embeddings) was deleted 2026-09-25: no embedder of that width
-# was left to query it, and its 1,463 vectors were the June Khoury-only corpus.
+# 1024-dim index for Mistral vectors.
 PINECONE_DEFAULT_INDEX = "know-my-professor-m1024"
 PINECONE_DEFAULT_CLOUD = "aws"
 PINECONE_DEFAULT_REGION = "us-east-1"
@@ -82,44 +80,43 @@ CHAT_NAMESPACES: tuple[str, ...] = (PEOPLE_NAMESPACE, COURSES_NAMESPACE, RESEARC
 # --- Generation / retrieval (core) -----------------------------------------
 
 # Which Generator the /chat service builds when CHAT_PROVIDER is unset. The
-# model itself is NOT here: an id like "claude-opus-5" means nothing to the
-# Llama provider, so each Generator carries its own ``default_model`` and this
-# file only names the provider. Override the model per deployment with
+# model itself is NOT here: a model id only means something to its own
+# provider, so each Generator carries its own ``default_model`` and this file
+# only names the provider. Override the model per deployment with
 # CHAT_MODEL, which is only meaningful together with CHAT_PROVIDER.
 DEFAULT_CHAT_PROVIDER = "anthropic"
 
 # Chunks retrieved PER NAMESPACE, not per request: /chat runs one query against
 # each namespace in CHAT_NAMESPACES, so the model actually sees
-# DEFAULT_TOP_K * len(CHAT_NAMESPACES) chunks -- 33 today, not 11. Raised 8 -> 11
-# to widen recall on broad questions ("who works on NLP?"), where the corpus
-# holds far more valid people than 8 slots can carry. Override per deployment
-# with TOP_K.
+# DEFAULT_TOP_K * len(CHAT_NAMESPACES) chunks -- 33 today, not 11. 11 rather
+# than 8 widens recall on broad questions ("who works on NLP?"), where the
+# corpus holds far more valid people than 8 slots can carry. Override per
+# deployment with TOP_K.
 DEFAULT_TOP_K = 11
 
 # Cosine similarity below this is treated as "not really about the question".
-# Without a floor, vector search always returns top_k rows, so the pipeline's
-# no-answer path could never fire and an unrelated chunk would still be cited.
+# In practice it never fires: with mistral-embed-2312 every top chunk on this
+# corpus scores above ~0.70, for in-scope and out-of-scope questions alike, so
+# no absolute threshold separates them. The no-answer behaviour comes from the
+# prompt and the model, not from this floor.
 MIN_RETRIEVAL_SCORE = 0.35
 
 # --- Rerank (optional second-stage scoring) --------------------------------
 
-# Reranking is ON. Measured 2026-09-22 over 60 questions -- the harness and
-# the recorded run live on `origin/exp-reranker`
-# (evaluation/results/2026-09-22-rerank/notes.md there), following the same
-# convention as exp-topk: MRR 0.852 -> 0.900,
-# precision@8 59.6% -> 62.7%, concentrated in narrow course questions which
-# gain +0.152 MRR from a base of 15.2% precision -- the worst stratum in the
-# corpus. A cross-encoder reads the query and a chunk TOGETHER, so it sees
+# Reranking is ON. Measured over 60 questions (the run is recorded on the
+# `exp-reranker` branch): MRR 0.852 -> 0.900, precision@8 59.6% -> 62.7%,
+# concentrated in narrow course questions, which gain +0.152 MRR from a base of
+# 15.2% precision -- the worst stratum in the corpus. A cross-encoder reads the query and a chunk TOGETHER, so it sees
 # interaction cosine cannot, which is why no value of top_k removes that noise.
 #
 # Being on by default is affordable only because losing it is safe: the free
 # tier allows 500 rerank requests a month and one /chat question spends one, so
 # exhaustion is an EXPECTED operating state, not a failure. FailOpenReranker
-# degrades to plain cosine order -- exactly the behaviour shipped before this
-# -- and latches off rather than retrying into a wall.
+# degrades to plain cosine order and latches off rather than retrying into a
+# wall.
 #
 # Set RERANK_PROVIDER to one of DISABLED_VALUES below to turn it off without a
-# rebuild. That escape hatch is load-bearing now that the default is on.
+# rebuild.
 DEFAULT_RERANK_PROVIDER: str | None = "pinecone"
 
 # Env values that mean "no reranker". Needed because the usual

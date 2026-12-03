@@ -7,7 +7,7 @@ KMP_LIVE_E2E is set. Run it from the venv after an ingest:
     KMP_LIVE_E2E=1 .venv/bin/python -m pytest tests/test_e2e_live.py -v -s
 
 Keys are read from the repo-root .env (MISTRAL_API_KEY, PINECONE_API_KEY,
-LLAMA_API_KEY); env vars of the same name take precedence if already set.
+ANTHROPIC_API_KEY); env vars of the same name take precedence if already set.
 
 It drives the real ``RAGPipeline`` with real providers, so it exercises the same
 objects the deployed service builds — not a parallel reimplementation.
@@ -28,7 +28,7 @@ pytestmark = pytest.mark.skipif(
     reason="live e2e disabled; set KMP_LIVE_E2E=1 to run (hits real APIs + index)",
 )
 
-_REQUIRED_KEYS = ["MISTRAL_API_KEY", "PINECONE_API_KEY", "LLAMA_API_KEY"]
+_REQUIRED_KEYS = ["MISTRAL_API_KEY", "PINECONE_API_KEY", "ANTHROPIC_API_KEY"]
 
 
 def _load_dotenv() -> dict[str, str]:

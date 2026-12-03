@@ -17,7 +17,7 @@ python -m evaluation.run_eval                             # recall@k / MRR
 python -m evaluation.run_deepeval --stage retrieval       # judged, no generation
 python -m evaluation.run_deepeval                         # all three stages
 python -m evaluation.run_deepeval --dump evaluation/runs/$(date +%F).jsonl
-python -m evaluation.run_deepeval --from-dump evaluation/runs/2026-09-17.jsonl
+python -m evaluation.run_deepeval --from-dump evaluation/runs/<date>.jsonl
 python -m evaluation.run_deepeval --min faithfulness=0.8 --min context_recall=0.7
 
 # a stored experiment: a reproducible random sample, saved with its settings
@@ -29,8 +29,9 @@ python -m evaluation.run_deepeval --sample 10 --seed 7 \
 
 Use `--sample N --seed S` rather than `--limit N`: the golden file is grouped by
 what each block probes, so a prefix measures one block and never reaches the
-no-answer cases at the end. Stored runs live in `evaluation/results/` (tracked
-in git); see its README for the layout and for how to re-judge one for free.
+no-answer cases at the end. Keep a run you want to cite in
+`evaluation/results/<date>-<what>/` (tracked in git) with a `notes.md` saying
+what it was for; throwaway dumps go in `evaluation/runs/` (gitignored).
 
 ## The three stages, and why they are separate
 
@@ -60,13 +61,6 @@ context it was actually given.
 - `semantic_similarity` — is it saying the same thing? (no judge, embeddings
   only — the one number in the report that is not an LLM's opinion)
 
-**Four metrics from the Ragas era are gone**, dropped rather than reinvented
-when this moved to DeepEval: `context_entity_recall` and `noise_sensitivity`
-(no equivalent), `response_groundedness` (faithfulness already covers it), and
-`context_utilization` (measured 2026-09-17 as reading 0.00 on any list-style
-answer, which is this product's main question shape). Numbers are therefore not
-comparable to runs stored before the port.
-
 Localising a regression is the point of the split: faithfulness down with
 `context_recall` flat is the generator's fault, both down together is the
 retriever's, and prompt work in the second case is wasted work.
@@ -88,11 +82,6 @@ semantic_similarity          0      1      1.8
 TOTAL per case              21      1     27.7
 ```
 
-For scale, the same case under the previous Ragas harness cost **50 judge calls,
-6 embeds and 134 seconds** across eleven metrics. Most of the saving is
-structural rather than clever: `noise_sensitivity` alone was 19 judge calls and
-62 seconds, and `context_utilization` another 8.
-
 **Judge calls scale with `top_k`.** `context_relevance` makes one call per
 retrieved chunk plus one, so halving `--top-k` roughly halves it. The others are
 flat: `faithfulness` decomposes the answer into claims in one call and judges
@@ -113,9 +102,8 @@ Against the limits the providers themselves report:
 
 `build_judge_embedder` still paces the embedder at
 `EMBED_RATE_LIMIT_SLEEP_SECONDS` (1s), the free tier's own ceiling and the same
-knob ingest uses. It is no longer the binding constraint the way it was under
-Ragas — dropping from 6 embeds per case to 1 took ~420 requests down to ~120 —
-but pacing 120 requests costs two minutes and removes a whole class of flake.
+knob ingest uses. Pacing 120 requests costs two minutes and removes a whole
+class of flake.
 
 Two things worth knowing before you spend it:
 
@@ -154,12 +142,13 @@ this repo that spends real quota:
 
 ## The golden set
 
-60 cases: 53 answerable, 7 no-answer, 105 distinct people, all 11 registered
-section types covered (a test enforces that last one).
+70 cases: 60 about people (53 answerable, 7 no-answer, 105 distinct people),
+6 about courses and programs, and 4 about research. Every registered section
+type has at least one case; a test enforces it.
 
-Expectations were derived from the **raw corpus** — 867 profiles and 252
-weblinks records read out of GCS and keyword-searched offline — not from what
-the retriever returns. That distinction is the whole ballgame: expectations
+Expectations were derived from the **raw corpus** — for the people cases, 867
+profiles and 252 weblinks records read out of GCS and keyword-searched offline —
+not from what the retriever returns. That distinction is the whole ballgame: expectations
 harvested from retrieval output guarantee high recall and measure nothing.
 Every claim in every `reference` is traceable to text in the named person's
 profile or weblinks record.
@@ -193,6 +182,9 @@ Three deliberate choices, explained in the file's own header:
   discard the rest of the run, so check the error block before believing a `--`.
 - **`--min` gates fail on unmeasured metrics.** A gate that passes because
   nothing could be scored would be worse than a red build.
+- **Compare like with like.** Scores move with `top_k`, `min_score`, the judge
+  model, and the corpus. All four are in `report.json`'s `meta` block; if they
+  differ between two runs, the difference in scores is not a quality change.
 
 ## Adding cases and metrics
 
@@ -214,8 +206,7 @@ harness.py          pure scoring: recall@k, MRR, section recall, citation precis
 live.py             builds the embedder/retriever/pipeline both runners measure
 run_eval.py         CLI: the non-LLM harness against the live index
 run_deepeval.py     CLI: the judged harness, by stage
-plots.py            CLI: figures for a stored run (needs the [eval] extra)
-results/            stored runs, tracked in git — see results/README.md
+results/            stored runs you want to keep (created on first use)
 deepeval_eval/
   samples.py        pure: golden case + pipeline output -> a judged record
   metrics.py        the stage -> metric table (lazy, by name)
@@ -227,7 +218,7 @@ deepeval_eval/
 
 Only `judge.py`, `similarity.py` and `metrics.build_metric` import DeepEval, so
 everything that decides *what* gets scored is unit-tested offline with no SDK
-and no network — 52 of the 68 tests run with the extra uninstalled.
+and no network — 48 of the 64 tests run with the extra uninstalled.
 
 ## Three DeepEval wiring facts (hard-won; all three are silent or late failures)
 

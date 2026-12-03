@@ -1,10 +1,9 @@
 """Mapping upstream provider failures onto HTTP status codes.
 
-The service previously answered every failure with ``502`` and the upstream
-exception's text in the body. That is wrong twice: a caller cannot tell "you are
-being rate limited, retry later" from "the model is broken", and provider error
-strings can carry internal detail (request URLs, quota identifiers, occasionally
-key fragments) straight to an unauthenticated client.
+Two rules. A caller must be able to tell "you are being rate limited, retry
+later" (429) from "the model is broken" (502). And upstream error text never
+reaches the client: provider error strings can carry internal detail (request
+URLs, quota identifiers, occasionally key fragments).
 
 Classification is duck-typed rather than provider-specific, so a newly added
 provider is categorised correctly without editing this file.

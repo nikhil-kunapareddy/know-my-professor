@@ -3,8 +3,8 @@
 Adding a corpus means writing a ``Source`` and appending it to ``SOURCES``.
 Nothing in ``preprocessing/ingest`` names a source, so no other file changes.
 
-Import-time validation enforces the invariants that used to be comments: source
-names, GCS prefixes, and section keys must all be unique. A duplicate section key
+Import-time validation enforces the invariants: source names, GCS prefixes, and
+section keys must all be unique. A duplicate section key
 across two sources would mint the same ``{entity}#{key}`` vector ID, which
 Pinecone resolves by silently overwriting -- a data-loss bug with no error, so it
 is worth failing at import.
@@ -111,7 +111,3 @@ def all_section_types() -> tuple[str, ...]:
     """Every section key any registered source can emit."""
     return tuple(spec.key for s in SOURCES for spec in s.sections)
 
-
-def section_labels() -> dict[str, str]:
-    """section_type -> human label, across all sources."""
-    return {spec.key: spec.label for s in SOURCES for spec in s.sections}

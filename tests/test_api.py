@@ -100,12 +100,10 @@ def test_ready_is_200_when_the_index_answers(client):
 # --- routing ---------------------------------------------------------------
 
 
-@pytest.mark.parametrize("path", ["/chat", "/v1/chat"])
-def test_both_the_versioned_route_and_the_legacy_alias_answer(client, path):
-    """The frontend deploys separately, so the unversioned path must keep working."""
+def test_the_versioned_route_answers(client):
     _install(_FakePipeline(RAGResult(answer="Ann works on PL [1].", sources=[_source("Ann")])))
 
-    resp = client.post(path, json={"question": "who does PL?"})
+    resp = client.post("/v1/chat", json={"question": "who does PL?"})
     assert resp.status_code == 200
     assert resp.json()["answer"] == "Ann works on PL [1]."
 

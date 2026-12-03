@@ -1,19 +1,19 @@
 """
 /chat API for Know My Professor — a thin FastAPI wrapper around core.RAGPipeline.
 
-POST /v1/chat  { "question": "..." }   (POST /chat is a deprecated alias)
+POST /v1/chat  { "question": "..." }
 GET  /health                           liveness
 GET  /ready                            readiness: can we actually reach the index?
 
-Providers are resolved through the registries, so this module names neither
-Mistral nor Llama; swapping either is a settings change.
+Providers are resolved through the registries, so this module names no
+provider; swapping one is a settings change.
 
 Required env:
   PINECONE_API_KEY, plus the selected providers' keys
-  (MISTRAL_API_KEY for embedding, LLAMA_API_KEY for generation by default)
+  (MISTRAL_API_KEY for embedding, ANTHROPIC_API_KEY for generation by default)
 Optional env:
   PINECONE_INDEX_NAME, PINECONE_NAMESPACES, EMBED_PROVIDER, CHAT_PROVIDER,
-  LLAMA_CHAT_MODEL, TOP_K, MIN_RETRIEVAL_SCORE, REQUEST_BUDGET_SECONDS,
+  CHAT_MODEL, TOP_K, MIN_RETRIEVAL_SCORE, REQUEST_BUDGET_SECONDS,
   RERANK_MODEL, RERANK_MIN_SCORE, RERANK_TOP_N, RERANK_RETRY_AFTER_SECONDS
 Reranking is ON by default (RERANK_PROVIDER=pinecone). Set RERANK_PROVIDER to
 "none"/"off"/"false"/"0"/"disabled" to turn it off without a rebuild; it reuses
@@ -230,6 +230,3 @@ def _error_response(status_code: int, code: str, detail: str) -> JSONResponse:
 
 
 app.include_router(router, prefix=f"/{API_VERSION}")
-# Unversioned alias: the frontend deploys separately from the API, so the old
-# path has to keep working across the window where only one of them has shipped.
-app.include_router(router, include_in_schema=False)

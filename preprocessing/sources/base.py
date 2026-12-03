@@ -129,9 +129,7 @@ def section_chunks(
       metadata field;
     - a later part's label reads ``{label} (continued)``;
     - a part under document headings has them in its label
-      (``Label > Heading > Subheading``) and in ``heading_path`` metadata;
-    - a part from paginated input carries ``page_start``/``page_end``. Two
-      numbers, because Pinecone metadata lists may only hold strings.
+      (``Label > Heading > Subheading``) and in ``heading_path`` metadata.
 
     Every chunk's metadata carries its own ``text``, as every source's does:
     it is what the prompt shows the model.
@@ -152,8 +150,6 @@ def section_chunks(
             meta["part"] = part
         if piece.path:
             meta["heading_path"] = " > ".join(piece.path)
-        if piece.pages:
-            meta["page_start"], meta["page_end"] = piece.pages[0], piece.pages[-1]
         chunks.append(Chunk(vector_id=part_vector_id(base_id, part), text=text, metadata=meta))
     return chunks
 

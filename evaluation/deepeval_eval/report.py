@@ -11,11 +11,8 @@ The formatting choices are the substance of this module:
 - **Skips and errors are printed, not swallowed.** They are the most common
   reason a number looks surprising (usually: the golden case has no reference).
 - **Inverted metrics are flagged as inverted.** ``LOWER_IS_BETTER`` is empty
-  today, since Ragas' ``noise_sensitivity`` had no DeepEval equivalent. The
-  handling stays because printing a metric where high is bad in the same column
-  as the rest, without saying so, is how someone "improves" it in the wrong
-  direction — and the first such metric should not be able to arrive without
-  it.
+  today. Printing a metric where high is bad in the same column as the rest,
+  without saying so, is how someone "improves" it in the wrong direction.
 """
 
 from __future__ import annotations

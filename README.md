@@ -1,9 +1,9 @@
 # Know My Professor
 
-Ask a question about Northeastern's Khoury College faculty and get an answer
-with citations, drawn from ~870 real faculty profiles.
+Ask a question about Northeastern faculty, courses or degree programs and get an
+answer with citations.
 
-**[Try it →](https://kmp-frontend-309233821309.us-central1.run.app)**
+**[Try it →](https://knowmyprof.web.app)**
 
 ---
 
@@ -21,40 +21,40 @@ with citations, drawn from ~870 real faculty profiles.
 >
 > *Sources: [1] Cody Freitag — biography · [2] Daniel Wichs — biography · …*
 
-Every claim is numbered, and every number resolves to the profile section it
-came from. If the corpus can't answer, it says so instead of guessing.
+Every claim is numbered, and every number resolves to the section it came from.
+If the data can't answer, it says so instead of guessing.
 
 ---
 
 ## How it works
 
 ```
-Khoury directory ──scrape──►  profile JSON  ──┐
-                                              ├──► chunk ──► embed ──► Pinecone
-faculty websites ──crawl──►  extracted JSON ──┘                         (1024-d)
+OFFLINE: Cloud Run Jobs, on a schedule
+  faculty directories ──┐
+  faculty websites ─────┤
+  publications, grants ─┼──► JSON in GCS ──► chunk ──► embed ──► Pinecone
+  course catalog ───────┤                                        3 namespaces:
+  term schedule ────────┤                                        people · courses · research
+  degree programs ──────┘
 
-                                    ┌──────────────────────────────┐
-your question ──► embed ──► search ─┤ top 8 matching profile chunks├──► Claude
-                                    └──────────────────────────────┘      │
-                                                     cited answer ◄────────┘
+ONLINE: POST /v1/chat
+  question ──► embed ──► search each namespace (11 chunks each) ──► rerank ──► Claude ──► cited answer
 ```
 
-One chunk per section — six from the directory profile (biography, research
-interests, education, areas of interest, labs, projects) and five more extracted
-from the professor's own website (summary, current projects, recent
-publications, lab members, news). A citation therefore points at a specific
-claim, not a whole page.
+A chunk is one section of one record: a professor's biography, a course's
+description, one area of a degree's requirements. A citation therefore points at
+a specific claim, not a whole page.
 
 ## Stack
 
 | | |
 |---|---|
 | **Embeddings** | Mistral `mistral-embed-2312` (1024-d) |
-| **Vector search** | Pinecone serverless, cosine |
+| **Vector search** | Pinecone serverless, cosine, plus Pinecone's hosted reranker |
 | **Generation** | Claude Opus 5 |
-| **Extraction** | Gemini 3.1 Flash Lite, for faculty websites |
-| **Serving** | FastAPI + Streamlit on Cloud Run |
-| **Refresh** | three monthly jobs: scrape → enrich → ingest |
+| **Extraction** | Claude for profile pages without structure, Gemini Flash Lite for faculty websites |
+| **Serving** | FastAPI + Streamlit on Cloud Run, behind a Firebase Hosting page |
+| **Refresh** | one Cloud Run Job per source, then an ingest Job that re-embeds only what changed |
 
 Everything runs inside free tiers.
 
@@ -75,20 +75,18 @@ To run the backend yourself, put `MISTRAL_API_KEY`, `PINECONE_API_KEY` and
 `embed_texts()` that ingest uses — one code path, so the two vector spaces are
 the same by construction rather than by convention.
 
-**Adding a provider or a data source is one line.** Embedders, chat models, and
-data sources are registries; ingest names no source and the API names no
-provider, so neither changes when you add one.
+**Each corpus gets its own search slots.** People, courses and research live in
+separate Pinecone namespaces, and each is searched for its own top 11. A course
+description is *about a topic*, so in one shared list it outscores the bio of the
+person who researches that topic and pushes them out.
+
+**Adding a provider or a data source is one line.** Embedders, chat models,
+rerankers and data sources are registries; ingest names no source and the API
+names no provider, so neither changes when you add one.
 
 **Mistakes fail loudly and early.** A chunk's text is hashed, so ingest
 re-embeds only what changed; an embedder whose dimension doesn't match the index
 refuses to start rather than failing halfway through an upsert.
-
-**New formats go through one tiered parser.** HTML, PDFs and images are
-probed page by page and sent to the cheapest tier that can read them: the page's
-own structure (DOM or PDF text layer), OCR for scans, or a vision model for
-figures. Every tier writes the same typed blocks — headings, paragraphs, lists,
-tables, figures — and chunks are cut along them, so a table keeps its header
-row and a chunk knows which section it came from. See `preprocessing/documents/`.
 
 **Answers are measured, not trusted.** A golden question set scores retrieval
 and citations on every change, so "does this feel better?" becomes a number.
@@ -96,11 +94,11 @@ and citations on every change, so "does this feel better?" becomes a number.
 ## Layout
 
 ```
-core/           the RAG pipeline: retrieve → score → generate
-preprocessing/  scrapers, website extraction, tiered document parsing, chunking, ingest
+core/           the RAG pipeline: retrieve → rerank → generate
+preprocessing/  one folder per data source (scrape → JSON), chunking, ingest
 shared/         config, settings, embeddings, the API contract
 serving/        FastAPI backend · Streamlit frontend
 evaluation/     golden questions + scoring
 tests/          offline test suite
-deploy/         one Dockerfile → three jobs + two services
+deploy/         one Dockerfile → eight jobs + two services; Firebase wrapper page
 ```

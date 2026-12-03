@@ -5,11 +5,11 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "know-my-professor"
 version = "0.1.0"
-description = "RAG chatbot over Northeastern Khoury faculty profiles"
+description = "RAG chatbot over Northeastern faculty, courses and degree programs"
 requires-python = ">=3.11"
 
-# One package, five deployables. Each Cloud Run unit installs ONLY its extra so
-# its image stays lean (the scraper image never pulls fastapi/llama, etc.).
+# One package, many deployables. Each Cloud Run unit installs ONLY its extra so
+# its image stays lean (a scraper image never pulls fastapi, etc.).
 # The deploy/Dockerfile selects the extra via `pip install ".[${COMPONENT}]"`.
 #
 # Provider SDKs are their own groups, composed into the deployables below, so
@@ -20,7 +20,6 @@ requires-python = ">=3.11"
 # --- provider SDK groups ---------------------------------------------------
 embed-mistral = ["mistralai==1.9.10"]
 chat-anthropic = ["anthropic==1.6.0"]
-chat-llama = ["llama-api-client==0.6.0"]
 extract-gemini = ["google-generativeai==0.8.3"]
 # Profile extraction for colleges whose template has no parseable structure.
 # Same SDK as chat-anthropic, kept a separate group so a deployable can pull
@@ -76,22 +75,6 @@ grants = [
     "google-cloud-storage==2.18.2",
     "know-my-professor[extract-anthropic]",
 ]
-# Tiered document parsing (preprocessing/documents): HTML, PDF and images into
-# typed blocks. Not a deployable yet -- the first scraper that fetches PDFs or
-# images composes it into its own extra. Ingest does NOT need it: the IR and the
-# chunker are standard library, and only the tiers import these.
-#   pdfplumber   tier 0 for PDF (MIT; renders pages through pypdfium2)
-#   pytesseract  tier 1, a wrapper -- the tesseract BINARY must be installed
-#                separately (apt-get install -y tesseract-ocr)
-#   gemini       tier 2 figure captions, free tier, same SDK as weblinks
-documents = [
-    "beautifulsoup4==4.12.3",
-    "trafilatura==2.1.0",
-    "pdfplumber==0.11.10",
-    "pytesseract==0.3.13",
-    "pillow==12.2.0",
-    "know-my-professor[extract-gemini]",
-]
 ingest = [
     "google-cloud-storage==2.18.2",
     "pinecone==5.4.2",
@@ -105,12 +88,9 @@ api = [
     "uvicorn[standard]==0.32.1",
     "pinecone==5.4.2",
     "pydantic==2.10.3",
-    # Both chat SDKs ship in the api image so CHAT_PROVIDER can be flipped
-    # with an env var instead of a rebuild.
-    # Reranking ships in the image but stays off unless RERANK_PROVIDER is set,
-    # so it can be enabled with an env var instead of a rebuild -- same reason
-    # both chat SDKs are here.
-    "know-my-professor[embed-mistral,chat-anthropic,chat-llama,rerank-pinecone]",
+    # Reranking is on by default; RERANK_PROVIDER=none turns it off without a
+    # rebuild.
+    "know-my-professor[embed-mistral,chat-anthropic,rerank-pinecone]",
 ]
 frontend = [
     "streamlit==1.58.0",
@@ -118,8 +98,7 @@ frontend = [
     # shared/schemas.py is the wire contract both ends parse against.
     "pydantic==2.10.3",
 ]
-# fpdf2 builds the PDF fixtures in tests/test_documents.py; no image ships it.
-dev = ["pytest", "ruff", "fpdf2==2.8.8"]
+dev = ["pytest", "ruff"]
 
 # DeepEval evaluation (evaluation/deepeval_eval). Local/manual only: it is in
 # no image and NOT in requirements.txt, because it pulls opentelemetry, posthog
@@ -131,9 +110,6 @@ dev = ["pytest", "ruff", "fpdf2==2.8.8"]
 eval = [
     "deepeval==4.2.3",
     "pinecone==5.4.2",
-    # Plots for stored runs (evaluation/plots.py). Local analysis only, like the
-    # rest of this extra — no image or test imports it.
-    "matplotlib==3.10.7",
     "know-my-professor[embed-mistral,chat-anthropic]",
 ]
 
@@ -144,7 +120,7 @@ eval = [
 # GitHub Actions installs the FULL set instead, so cross-extra conflicts still
 # get caught on PRs.
 ci = [
-    "know-my-professor[api,profiles,weblinks,courses,schedule,publications,grants,programs,ingest,documents,dev]",
+    "know-my-professor[api,profiles,weblinks,courses,schedule,publications,grants,programs,ingest,dev]",
     "httpx",  # required by fastapi's TestClient
 ]
 
@@ -153,24 +129,16 @@ include = ["core*", "preprocessing*", "shared*", "serving*"]
 
 [tool.pytest.ini_options]
 # Put the repo root on sys.path so tests `import core`, `import shared`, etc.
-# (replaces the old conftest flat-import shim).
 pythonpath = ["."]
 testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-# build/ and dist/ are named EXPLICITLY, not left to ruff's defaults or to
-# .gitignore. Cloud Build installs non-editable (pip install ".[ci]"), so
-# setuptools leaves a full copy of the tree in build/lib, and linting that copy
-# fails the layering rule — its per-file-ignores are anchored to real paths like
-# "serving/**", which "build/lib/serving/**" does not match.
-#
-# Locally this is invisible: ruff respects .gitignore, which already lists
-# build/. `gcloud builds submit` does not upload .git, so inside Cloud Build
-# there is no repo, respect-gitignore cannot fire, and the copy gets linted —
-# 34 errors in code nobody wrote. Reproduce the CI behaviour with
-# `ruff check . --no-respect-gitignore`.
+# build/ is named explicitly: Cloud Build installs non-editable, which leaves a
+# copy of the tree in build/lib, and Cloud Build has no .git for ruff's
+# respect-gitignore to use. Linting that copy fails the layering rule below.
+# Reproduce the CI behaviour with `ruff check . --no-respect-gitignore`.
 extend-exclude = [".venv", "data", "*.egg-info", "build", "dist"]
 
 [tool.ruff.lint]
@@ -182,8 +150,8 @@ ignore = [
     "B008",  # FastAPI's Depends(...) in defaults is idiomatic
 ]
 
-# The restructure's whole point was one-way dependencies. Without a rule the
-# layering erodes silently, so make the import direction a lint error:
+# Dependencies run one way, and without a rule that layering erodes silently,
+# so the import direction is a lint error:
 #   serving -> core -> shared        preprocessing -> shared
 # core must never import serving or preprocessing; shared must import neither.
 [tool.ruff.lint.flake8-tidy-imports.banned-api]

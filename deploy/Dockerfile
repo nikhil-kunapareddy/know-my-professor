@@ -1,6 +1,7 @@
-# Single Dockerfile for all five Cloud Run deployables.
-# Built once per unit with a different COMPONENT (profiles | weblinks | ingest |
-# api | frontend); each install pulls ONLY that component's dependency extra.
+# Single Dockerfile for every Cloud Run deployable.
+# Built once per unit with a different COMPONENT (api | frontend | ingest | one
+# per scraper, see entrypoint.py); each install pulls ONLY that component's
+# dependency extra.
 #
 #   docker build -f deploy/Dockerfile --build-arg COMPONENT=ingest -t kmp-ingest .
 #

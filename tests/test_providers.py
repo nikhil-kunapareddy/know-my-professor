@@ -6,7 +6,6 @@ import pytest
 
 from core.llm import available_generators, build_generator
 from core.llm.anthropic import AnthropicGenerator
-from core.llm.llama import LlamaGenerator
 from shared.config import EMBED_DIM, EMBED_MODEL
 from shared.embeddings import available_embedders, build_embedder
 from shared.embeddings.mistral import MistralEmbedder
@@ -40,13 +39,7 @@ def test_build_generator_defaults_to_anthropic():
     generator = build_generator(client=object())
     assert isinstance(generator, AnthropicGenerator)
     assert generator.model == AnthropicGenerator.default_model
-    assert {"anthropic", "llama"} <= set(available_generators())
-
-
-def test_each_provider_supplies_its_own_default_model():
-    """A model id is provider-specific, so it cannot live in shared.config."""
-    assert build_generator("llama", client=object()).model == LlamaGenerator.default_model
-    assert build_generator("anthropic", client=object()).model != LlamaGenerator.default_model
+    assert "anthropic" in available_generators()
 
 
 def test_an_explicit_model_overrides_the_provider_default():
@@ -64,7 +57,6 @@ def test_providers_declare_their_credential_env_var():
     """Lets the API fail at boot on a missing key instead of on first request."""
     assert build_embedder().api_key_env == "MISTRAL_API_KEY"
     assert build_generator(client=object()).api_key_env == "ANTHROPIC_API_KEY"
-    assert build_generator("llama", client=object()).api_key_env == "LLAMA_API_KEY"
 
 
 # --- the Anthropic generator -----------------------------------------------

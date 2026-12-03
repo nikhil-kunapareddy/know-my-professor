@@ -875,45 +875,7 @@ def test_the_cache_sees_through_to_the_wrapped_judges_temperature(tmp_path):
         assert_no_temperature(CachingJudge(inner, tmp_path / "cache"))
 
 
-# --- plots and the CLI -----------------------------------------------------
-
-
-def test_the_plots_render_from_a_stored_report(tmp_path):
-    """Smoke test: the figures must survive a report with skips and a missing metric."""
-    pytest.importorskip("matplotlib")
-    from evaluation import plots
-
-    report = JudgeReport(
-        scores=[
-            MetricScore("c1", "context_relevance", 1.0),
-            MetricScore("c1", "faithfulness", 0.5),
-            MetricScore("c1", "answer_correctness", 0.0),
-            MetricScore("c1", "semantic_similarity", 0.4),
-            MetricScore("c2", "context_relevance", 0.9),
-            MetricScore("c2", "faithfulness", 1.0),
-            MetricScore("c2", "answer_correctness", 1.0),
-            MetricScore("c2", "semantic_similarity", status="skipped", detail="no reference"),
-        ],
-        cases=2,
-    ).to_dict({"seed": 1})
-
-    assert plots.heatmap(report, tmp_path / "h.png").exists()
-    assert plots.metric_means(report, tmp_path / "m.png").exists()
-    assert plots.paired_metrics(
-        report, "answer_correctness", "faithfulness", tmp_path / "p.png", "t", "s"
-    ).exists()
-
-
-def test_the_score_floor_plot_renders(tmp_path):
-    pytest.importorskip("matplotlib")
-    from evaluation import plots
-
-    data = {
-        "answerable": [{"case_id": "c1", "top_score": 0.8, "first_correct_score": 0.8}],
-        "out_of_scope": [{"case_id": "n1", "top_score": 0.75}],
-        "meta": {"embed_model": "mistral-embed-2312", "index_name": "idx"},
-    }
-    assert plots.score_floor(data, tmp_path / "f.png").exists()
+# --- timings and the CLI -------------------------------------------------
 
 
 def test_a_sample_records_the_pipeline_stage_timings():
@@ -942,49 +904,6 @@ def test_timings_survive_a_dump_roundtrip(tmp_path):
     loaded = read_samples(path)
     assert loaded.samples[0].timings_ms == {"embed": 1.0, "generate": 900.0}
     assert loaded.chat_model == "claude-sonnet-5"
-
-
-def _fake_run(tmp_path, name: str, faithfulness: float, generate_ms: float) -> None:
-    """A minimal finished run on disk, as the comparison plots expect to find it."""
-    directory = tmp_path / name
-    directory.mkdir()
-    report = JudgeReport(
-        scores=[MetricScore("c1", "faithfulness", faithfulness),
-                MetricScore("c1", "semantic_similarity", 0.2)],
-        cases=1,
-    ).to_dict({"chat_model": name})
-    (directory / "report.json").write_text(json.dumps(report))
-    (directory / "samples.jsonl").write_text(
-        json.dumps({"_run": {"chat_model": name}}) + "\n"
-        + json.dumps({"case_id": "c1", "user_input": "q?", "response": "a",
-                      "timings_ms": {"embed": 100.0, "generate": generate_ms}}) + "\n"
-    )
-
-
-def test_the_comparison_plots_read_several_runs(tmp_path):
-    pytest.importorskip("matplotlib")
-    from evaluation import plots
-
-    _fake_run(tmp_path, "model-a", 0.9, 2500.0)
-    _fake_run(tmp_path, "model-b", 0.8, 900.0)
-
-    runs = plots.load_runs(tmp_path)
-    assert [r["label"] for r in runs] == ["model-a", "model-b"]
-    assert plots._generate_ms(runs[1]) == [900.0]
-
-    assert plots.model_quality(runs, tmp_path / "q.png").exists()
-    assert plots.model_latency(runs, tmp_path / "l.png").exists()
-    assert plots.quality_vs_latency(runs, tmp_path / "s.png").exists()
-
-
-def test_load_runs_ignores_a_directory_with_no_report(tmp_path):
-    pytest.importorskip("matplotlib")
-    from evaluation import plots
-
-    _fake_run(tmp_path, "finished", 0.9, 1000.0)
-    (tmp_path / "half-done").mkdir()
-    (tmp_path / "plots").mkdir()
-    assert [r["label"] for r in plots.load_runs(tmp_path)] == ["finished"]
 
 
 def test_the_median_helper_handles_both_parities_and_emptiness():

@@ -1,10 +1,9 @@
 """The embedding interface both sides of the system depend on.
 
 Query vectors and document vectors must come from the same model in the same
-space, or similarity search is meaningless. That used to be enforced by two
-separate classes agreeing to read the same constant; here there is one
-implementation per provider and both callers use it, so the guarantee is
-structural rather than a convention.
+space, or similarity search is meaningless. There is one implementation per
+provider and both ingest and serving use it, so the guarantee is structural
+rather than a convention.
 """
 
 from __future__ import annotations

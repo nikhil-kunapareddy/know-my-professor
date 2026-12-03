@@ -21,7 +21,7 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
-      # Every extra, not just the ci set: installing all five deployables
+      # Every extra, not just the ci set: installing all deployables
       # together is what surfaces cross-component dependency conflicts (a
       # starlette range that fastapi and streamlit can't both satisfy, say)
       # before they reach a developer's machine.
@@ -38,7 +38,7 @@ jobs:
       # dependency set actually resolves on its own.
       - name: Check each deployable's dependencies resolve
         run: |
-          for component in profiles weblinks publications grants programs ingest api frontend documents; do
+          for component in profiles weblinks courses schedule publications grants programs ingest api frontend; do
             echo "--- $component"
             pip install --dry-run --quiet ".[$component]" || exit 1
           done

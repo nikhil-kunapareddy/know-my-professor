@@ -11,11 +11,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-# Re-exported: callers here think in terms of colleges, and the id scheme that
-# names one is shared with every other source (see ..entities).
-
 KHOURY_BASE = "https://www.khoury.northeastern.edu"
-KHOURY_LISTING = f"{KHOURY_BASE}/people/"
 PROFILE_URL_RE = re.compile(rf"^{re.escape(KHOURY_BASE)}/people/[a-z0-9-]+/$")
 
 SCRAPER_USER_AGENT = (

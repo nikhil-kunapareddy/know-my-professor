@@ -1,9 +1,8 @@
 """Provider-agnostic retry with exponential backoff.
 
-Every API client this project talks to (Mistral, Gemini, Llama) signals "slow
-down" with its own exception type, so the retry *policy* used to be copy-pasted
-next to each one. The policy lives here; each caller supplies only the predicate
-that recognises its provider's rate-limit error.
+Every API client this project talks to signals "slow down" with its own
+exception type. The retry *policy* lives here once; each caller supplies only
+the predicate that recognises its provider's rate-limit error.
 """
 
 from __future__ import annotations

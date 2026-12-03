@@ -1,4 +1,4 @@
-"""RAG pipeline: embed query -> retrieve -> generate.
+"""RAG pipeline: embed query -> retrieve -> rerank -> generate.
 
 Orchestrates the ``core`` components behind one ``answer()`` call. It depends
 only on the ``Embedder``/``Retriever``/``Generator`` interfaces and has no
